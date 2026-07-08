@@ -42,6 +42,7 @@
           <Geometry>
             <Size><Height>680</Height><Width>340</Width></Size>
             <MinSize><Height>260</Height><Width>220</Width></MinSize>
+            <MaxSize><Height>4000</Height><Width>4000</Width></MaxSize>
           </Geometry>
         </UI>
       </DispatchInfo>
