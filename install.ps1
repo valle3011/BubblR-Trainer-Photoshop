@@ -23,8 +23,9 @@ Write-Host ""
 Write-Host "Close Photoshop first (if it is open)." -ForegroundColor Yellow
 Read-Host "Press Enter to continue"
 
-# Enable unsigned extensions (PlayerDebugMode) for installed CSXS 6..12 (HKCU).
-6..12 | ForEach-Object {
+# Enable unsigned extensions (PlayerDebugMode) for installed CSXS 6..16 (HKCU).
+# The range must cover your Photoshop's CEP version, or the panel won't load.
+6..16 | ForEach-Object {
     $RegPath = "HKCU:\Software\Adobe\CSXS.$_"
     if (-not (Test-Path $RegPath)) { New-Item -Path $RegPath -Force | Out-Null }
     Set-ItemProperty -Path $RegPath -Name "PlayerDebugMode" -Value "1" -Type String -ErrorAction SilentlyContinue
