@@ -1,0 +1,93 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>BubblR Trainer</title>
+<style>
+  :root {
+    --bg: #323232; --fg: #d6d6d6; --muted: #9a9a9a; --border: #555;
+    --btn-bg: #4b4b4b; --btn-hover: #565656;
+    --bubble: #e63c3c; --sfx: #4682e6; --accent: #2d8ceb;
+  }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--fg);
+         font-family: "Segoe UI", Tahoma, sans-serif; font-size: 12px; }
+  .wrap { display: flex; flex-direction: column; gap: 6px; padding: 8px;
+          height: 100%; box-sizing: border-box; }
+  .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .grow { flex: 1 1 auto; min-width: 0; }
+  .muted { color: var(--muted); }
+  .title { font-weight: 700; font-size: 14px; }
+  p.intro { margin: 0; color: var(--muted); line-height: 1.35; }
+  button { background: var(--btn-bg); color: var(--fg); border: 1px solid var(--border);
+           border-radius: 4px; padding: 5px 8px; font-size: inherit; cursor: pointer; }
+  button:hover { background: var(--btn-hover); }
+  button.active { outline: 2px solid var(--accent); }
+  #bubbleBtn.on { background: var(--bubble); color: #fff; border-color: var(--bubble); }
+  #sfxBtn.on { background: var(--sfx); color: #fff; border-color: var(--sfx); }
+  #exportBtn { background: var(--accent); color: #fff; border-color: var(--accent);
+               font-weight: 600; }
+  select { background: #404040; color: #e8e8e8; border: 1px solid var(--border);
+           border-radius: 4px; padding: 3px 4px; }
+  #canvasWrap { flex: 1 1 auto; min-height: 180px; background: #3c3c3c;
+                border: 1px solid var(--border); border-radius: 4px; overflow: hidden;
+                position: relative; }
+  #cv { width: 100%; height: 100%; display: block; touch-action: none; }
+  #status { min-height: 1.2em; }
+  .kinds button { flex: 1 1 auto; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="row">
+      <span class="title grow" id="title">BubblR Trainer</span>
+      <select id="lang">
+        <option value="en">English</option>
+        <option value="de">Deutsch</option>
+      </select>
+    </div>
+    <p class="intro" id="intro"></p>
+
+    <div class="row">
+      <button class="grow" id="grabBtn"></button>
+    </div>
+    <div class="row">
+      <button class="grow" id="addSelBtn"></button>
+    </div>
+
+    <div id="canvasWrap"><canvas id="cv"></canvas></div>
+
+    <div class="row">
+      <button class="grow" id="editBtn"></button>
+      <button id="delBtn"></button>
+      <button id="clearBtn"></button>
+    </div>
+
+    <div class="row">
+      <span id="kindLbl" class="muted"></span>
+    </div>
+    <div class="row kinds">
+      <button id="bubbleBtn" class="on"></button>
+      <button id="sfxBtn"></button>
+    </div>
+    <div class="muted" id="relabelHint"></div>
+    <div id="counts"></div>
+
+    <div class="row">
+      <button class="grow" id="saveBtn"></button>
+      <button class="grow" id="loadBtn"></button>
+    </div>
+
+    <div class="row">
+      <span class="grow muted" id="folderLbl"></span>
+      <button id="folderBtn"></button>
+    </div>
+
+    <button id="exportBtn"></button>
+    <div id="status" class="muted"></div>
+  </div>
+
+  <script src="./lib/CSInterface.js"></script>
+  <script src="./main.js"></script>
+</body>
+</html>
