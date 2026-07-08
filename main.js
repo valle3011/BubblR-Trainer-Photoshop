@@ -18,6 +18,7 @@ var CS = new CSInterface();
 var fs = null, path = null, os = null;
 try { fs = require("fs"); path = require("path"); os = require("os"); } catch (e) {}
 
+var VERSION = "1.1";   // human-facing version (bump on releases)
 var KIND_CLASS = { bubble: 0, sfx: 1 };
 var COLOR = { bubble: "#e63c3c", sfx: "#4682e6" };
 
@@ -591,6 +592,7 @@ function retranslate() {
 }
 
 function init() {
+  $("title").textContent = "BubblR Trainer v" + VERSION;
   $("lang").value = state.lang;
   $("lang").addEventListener("change", function () {
     state.lang = $("lang").value;
