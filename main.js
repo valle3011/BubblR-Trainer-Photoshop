@@ -28,8 +28,12 @@ var LANG = {
     grab: "Load current page",
     add_sel: "Add box from selection",
     edit: "Draw / edit boxes",
+    set_order: "Set reading order",
     delete: "Delete selected",
+    clear_order: "Clear order",
     clear: "Clear all",
+    order_hint: "Click the bubbles in reading order (1, 2, 3 …).",
+    order_cleared: "Reading order cleared.",
     kind: "New box is:",
     bubble: "Bubble",
     sfx: "SFX",
@@ -62,8 +66,12 @@ var LANG = {
     grab: "Aktuelle Seite laden",
     add_sel: "Box aus Auswahl hinzufügen",
     edit: "Boxen zeichnen / bearbeiten",
+    set_order: "Lesereihenfolge festlegen",
     delete: "Ausgewählte löschen",
+    clear_order: "Reihenfolge löschen",
     clear: "Alle löschen",
+    order_hint: "Klicke die Bubbles in Lesereihenfolge an (1, 2, 3 …).",
+    order_cleared: "Lesereihenfolge gelöscht.",
     kind: "Neue Box ist:",
     bubble: "Bubble",
     sfx: "SFX",
@@ -100,6 +108,8 @@ var state = {
   current: -1,
   newKind: "bubble",
   editMode: false,
+  orderMode: false,
+  orderCounter: 1,
   img: null,            // loaded Image of the page
   tempPng: "",          // path of the exported page PNG (reused for the dataset)
   docW: 0,
@@ -195,10 +205,13 @@ function draw() {
     ctx.lineWidth = (k === state.current) ? 3 : 2;
     ctx.strokeStyle = col;
     ctx.strokeRect(rx, ry, rw, rh);
+    // badge: reading-order number once set, else the class letter (B/S)
+    var label = b.order ? String(b.order) : (b.kind === "sfx" ? "S" : "B");
+    var bw = Math.max(18, 8 + 8 * label.length);
     ctx.fillStyle = col;
-    ctx.fillRect(rx, ry, 18, 16);
+    ctx.fillRect(rx, ry, bw, 16);
     ctx.fillStyle = "#fff";
-    ctx.fillText(b.kind === "sfx" ? "S" : "B", rx + 5, ry + 2);
+    ctx.fillText(label, rx + 4, ry + 2);
     if (state.editMode) {
       ctx.fillStyle = "#fff";
       ctx.strokeStyle = "#1e1e1e";
@@ -278,7 +291,14 @@ cv.addEventListener("mousedown", function (ev) {
   if (ev.button !== 0) return;
   if (state.editMode) { beginEdit(p); return; }
   var h = hit(p[0], p[1]);
-  if (h >= 0) selectBox(h);
+  if (h < 0) return;
+  if (state.orderMode) {                 // stamp the next reading-order number
+    state.boxes[h].order = state.orderCounter++;
+    state.current = h;
+    refresh();
+    return;
+  }
+  selectBox(h);
 });
 
 cv.addEventListener("mousemove", function (ev) {
@@ -301,7 +321,7 @@ window.addEventListener("mouseup", function () {
   w = Math.min(w, state.docW - x);
   h = Math.min(h, state.docH - y);
   if (d.mode === "new") {
-    state.boxes.push({ x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h), kind: state.newKind });
+    state.boxes.push({ x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h), kind: state.newKind, order: 0 });
     state.current = state.boxes.length - 1;
   } else {
     var b = state.boxes[d.idx];
@@ -398,7 +418,7 @@ function addFromSelection() {
     var w = Math.min(parseInt(parts[3], 10), state.docW - x);
     var h = Math.min(parseInt(parts[4], 10), state.docH - y);
     if (w <= 0 || h <= 0) { status(t("no_sel"), true); return; }
-    state.boxes.push({ x: x, y: y, w: w, h: h, kind: state.newKind });
+    state.boxes.push({ x: x, y: y, w: w, h: h, kind: state.newKind, order: 0 });
     state.current = state.boxes.length - 1;
     refresh();
     status(t("added"));
@@ -435,6 +455,28 @@ function yoloLabel(boxes, w, h) {
   return out.length ? out.join("\n") + "\n" : "";
 }
 
+// Reading-order sidecar: boxes sorted by their order number (unset ones last,
+// keeping their existing sequence) so the AI can learn the reading sequence.
+function orderData(boxes, w, h) {
+  var idx = [];
+  for (var i = 0; i < boxes.length; i++) idx.push([i, boxes[i]]);
+  idx.sort(function (a, b) {
+    var oa = a[1].order || 1e9, ob = b[1].order || 1e9;
+    return oa !== ob ? oa - ob : a[0] - b[0];
+  });
+  var out = [];
+  for (var s = 0; s < idx.length; s++) {
+    var b = idx[s][1], kind = b.kind || "bubble";
+    out.push({
+      order: s + 1, set: !!b.order, kind: kind, "class": KIND_CLASS[kind] || 0,
+      x: b.x, y: b.y, w: b.w, h: b.h,
+      cx: (b.x + b.w / 2) / w, cy: (b.y + b.h / 2) / h,
+      nw: b.w / w, nh: b.h / h
+    });
+  }
+  return { width: w, height: h, boxes: out };
+}
+
 function previewPng() {
   var oc = document.createElement("canvas");
   oc.width = state.docW; oc.height = state.docH;
@@ -460,12 +502,16 @@ function doExport() {
     var imagesDir = path.join(state.folder, "images", "train");
     var labelsDir = path.join(state.folder, "labels", "train");
     var previewDir = path.join(state.folder, "preview");
+    var orderDir = path.join(state.folder, "order");
     mkdirp(imagesDir);
     mkdirp(labelsDir);
+    mkdirp(orderDir);
     mkdirp(previewDir);
     fs.writeFileSync(path.join(imagesDir, stem + ".png"), fs.readFileSync(state.tempPng));
     fs.writeFileSync(path.join(labelsDir, stem + ".txt"),
       yoloLabel(state.boxes, state.docW, state.docH), "utf8");
+    fs.writeFileSync(path.join(orderDir, stem + ".json"),
+      JSON.stringify(orderData(state.boxes, state.docW, state.docH), null, 2), "utf8");
     try {
       var data = previewPng().split(",")[1];
       fs.writeFileSync(path.join(previewDir, stem + ".png"), Buffer.from(data, "base64"));
@@ -499,7 +545,7 @@ function loadBoxes() {
     var arr = data.boxes || [];
     for (var i = 0; i < arr.length; i++) {
       var b = arr[i];
-      out.push({ x: b.x | 0, y: b.y | 0, w: b.w | 0, h: b.h | 0, kind: b.kind === "sfx" ? "sfx" : "bubble" });
+      out.push({ x: b.x | 0, y: b.y | 0, w: b.w | 0, h: b.h | 0, kind: b.kind === "sfx" ? "sfx" : "bubble", order: b.order | 0 });
     }
     state.boxes = out; state.current = -1;
     refresh();
@@ -508,12 +554,29 @@ function loadBoxes() {
 }
 
 // -------------------------------------------------------------- wiring
+// "Set order" and "Draw/edit" both use clicks, so they are mutually exclusive.
+function setOrderMode(on) {
+  state.orderMode = !!on;
+  $("orderBtn").classList.toggle("active", state.orderMode);
+  if (state.orderMode) {
+    state.editMode = false;
+    $("editBtn").classList.remove("active");
+    cv.style.cursor = "default";
+    state.orderCounter = 1;
+    for (var i = 0; i < state.boxes.length; i++) state.boxes[i].order = 0;
+    refresh();
+    status(t("order_hint"));
+  }
+}
+
 function retranslate() {
   $("intro").textContent = t("intro");
   $("grabBtn").textContent = t("grab");
   $("addSelBtn").textContent = t("add_sel");
   $("editBtn").textContent = t("edit");
+  $("orderBtn").textContent = t("set_order");
   $("delBtn").textContent = t("delete");
+  $("clearOrderBtn").textContent = t("clear_order");
   $("clearBtn").textContent = t("clear");
   $("kindLbl").textContent = t("kind");
   $("bubbleBtn").textContent = t("bubble");
@@ -538,8 +601,12 @@ function init() {
   $("addSelBtn").addEventListener("click", addFromSelection);
   $("editBtn").addEventListener("click", function () {
     state.editMode = !state.editMode;
+    if (state.editMode) setOrderMode(false);
     $("editBtn").classList.toggle("active", state.editMode);
     cv.style.cursor = state.editMode ? "crosshair" : "default";
+  });
+  $("orderBtn").addEventListener("click", function () {
+    setOrderMode(!state.orderMode);
   });
   $("delBtn").addEventListener("click", function () {
     if (state.current >= 0 && state.current < state.boxes.length) {
@@ -547,6 +614,12 @@ function init() {
       state.current = Math.min(state.current, state.boxes.length - 1);
       refresh();
     }
+  });
+  $("clearOrderBtn").addEventListener("click", function () {
+    for (var i = 0; i < state.boxes.length; i++) state.boxes[i].order = 0;
+    state.orderCounter = 1;
+    refresh();
+    status(t("order_cleared"));
   });
   $("clearBtn").addEventListener("click", function () {
     state.boxes = []; state.current = -1; refresh();

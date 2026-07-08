@@ -28,8 +28,11 @@ Remove it again with `uninstall_win.cmd`.
    **Add box from selection**.
 4. Set the class for new boxes with **Bubble** (red) / **SFX** (blue). Click an
    existing box first, then a class button, to relabel it.
-5. Choose a **dataset folder** once (can be a shared Drive folder).
-6. **Export training page**.
+5. *(optional)* Turn on **Set reading order** and click the bubbles in reading
+   order (1, 2, 3 …); the badge shows the number, **Clear order** restarts. This
+   lets the AI learn the reading sequence, not just the boxes.
+6. Choose a **dataset folder** once (can be a shared Drive folder).
+7. **Export training page**.
 
 **Save boxes / Load boxes** stores the boxes as JSON in
 `<folder>/boxes/<page>.json` so you can pause and resume.
@@ -39,11 +42,13 @@ Remove it again with `uninstall_win.cmd`.
 ```
 <folder>/images/train/<page>_<timestamp>.png   the page
 <folder>/labels/train/<page>_<timestamp>.txt   YOLO: "class cx cy w h" (0..1)
+<folder>/order/<page>_<timestamp>.json         boxes sorted by reading order
 <folder>/preview/<page>_<timestamp>.png        page with boxes drawn
 ```
 
 Classes: **bubble = 0**, **sfx = 1** — identical to the Krita BubblR Trainer, so
-both tools feed the same dataset.
+both tools feed the same dataset. The `order/…json` holds the same boxes in
+reading order (with normalized geometry) for learning the reading sequence.
 
 ## Notes / troubleshooting
 
