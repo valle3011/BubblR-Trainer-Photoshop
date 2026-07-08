@@ -41,7 +41,7 @@
           <Menu>BubblR Trainer</Menu>
           <Geometry>
             <Size><Height>680</Height><Width>340</Width></Size>
-            <MinSize><Height>360</Height><Width>260</Width></MinSize>
+            <MinSize><Height>260</Height><Width>220</Width></MinSize>
           </Geometry>
         </UI>
       </DispatchInfo>

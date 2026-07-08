@@ -129,16 +129,45 @@ function host(call, cb) {
 // -------------------------------------------------------------- canvas
 var cv = $("cv");
 var ctx = cv.getContext("2d");
+var view = { w: 1, h: 1 };     // logical (CSS-pixel) canvas size
 
 function fitCanvas() {
   var wrap = $("canvasWrap");
-  cv.width = Math.max(1, wrap.clientWidth);
-  cv.height = Math.max(1, wrap.clientHeight);
+  var dpr = window.devicePixelRatio || 1;
+  view.w = Math.max(1, wrap.clientWidth);
+  view.h = Math.max(1, wrap.clientHeight);
+  // Back the canvas with device pixels so the scaled page stays crisp, but keep
+  // drawing in CSS-pixel units. The page fills whatever size the panel is now -
+  // make the panel bigger and the image (and boxes) scale up with it.
+  cv.width = Math.round(view.w * dpr);
+  cv.height = Math.round(view.h * dpr);
+  cv.style.width = view.w + "px";
+  cv.style.height = view.h + "px";
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
   draw();
 }
 
+// Keep the canvas glued to the panel size on every CEP version: ResizeObserver
+// where available (newer PS), otherwise a window-resize hook plus a light poll
+// (PS 2019's Chromium predates ResizeObserver).
+function startAutoFit() {
+  var wrap = $("canvasWrap");
+  if (window.ResizeObserver) {
+    try { new ResizeObserver(fitCanvas).observe(wrap); return; } catch (e) {}
+  }
+  window.addEventListener("resize", fitCanvas);
+  var lastW = -1, lastH = -1;
+  setInterval(function () {
+    if (wrap.clientWidth !== lastW || wrap.clientHeight !== lastH) {
+      lastW = wrap.clientWidth; lastH = wrap.clientHeight; fitCanvas();
+    }
+  }, 400);
+}
+
 function target() {
-  var cw = cv.width, ch = cv.height;
+  var cw = view.w, ch = view.h;
   var dw = Math.max(1, state.docW), dh = Math.max(1, state.docH);
   var scale = Math.min(cw / dw, ch / dh);
   var tw = dw * scale, th = dh * scale;
@@ -153,7 +182,7 @@ function toDoc(px, py) {
 
 function draw() {
   ctx.fillStyle = "#3c3c3c";
-  ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.fillRect(0, 0, view.w, view.h);
   var tg = target();
   if (state.img) ctx.drawImage(state.img, tg.x, tg.y, tg.w, tg.h);
   ctx.font = "bold 12px Segoe UI, sans-serif";
@@ -529,7 +558,7 @@ function init() {
   $("folderBtn").addEventListener("click", chooseFolder);
   $("exportBtn").addEventListener("click", doExport);
 
-  window.addEventListener("resize", fitCanvas);
+  startAutoFit();
   retranslate();
   setKindButtons("bubble");
   status(t("ready"));
