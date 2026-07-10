@@ -35,6 +35,9 @@ var LANG = {
     clear: "Clear all",
     order_hint: "Click the bubbles in reading order (1, 2, 3 …).",
     order_cleared: "Reading order cleared.",
+    auto_order: "Auto order",
+    rtl: "R→L (manga)",
+    ranked: "Auto-ranked {n} box(es) - adjust as needed.",
     kind: "New box is:",
     bubble: "Bubble",
     sfx: "SFX",
@@ -73,6 +76,9 @@ var LANG = {
     clear: "Alle löschen",
     order_hint: "Klicke die Bubbles in Lesereihenfolge an (1, 2, 3 …).",
     order_cleared: "Lesereihenfolge gelöscht.",
+    auto_order: "Auto-Reihenfolge",
+    rtl: "R→L (Manga)",
+    ranked: "{n} Box(en) automatisch geordnet – bei Bedarf anpassen.",
     kind: "Neue Box ist:",
     bubble: "Bubble",
     sfx: "SFX",
@@ -478,6 +484,35 @@ function orderData(boxes, w, h) {
   return { width: w, height: h, boxes: out };
 }
 
+// Rank all boxes into a reading order automatically: group into rows (top to
+// bottom), then within a row right-to-left for manga (rtl) or left-to-right.
+function autoOrder(boxes, rtl) {
+  var n = boxes.length;
+  if (!n) return;
+  var byY = boxes.map(function (b, i) { return i; }).sort(function (a, b) {
+    return (boxes[a].y + boxes[a].h / 2) - (boxes[b].y + boxes[b].h / 2);
+  });
+  var hs = boxes.map(function (b) { return b.h; }).sort(function (a, b) { return a - b; });
+  var band = Math.max(1, hs[n >> 1] * 0.6);
+  var rows = [];
+  for (var k = 0; k < byY.length; k++) {
+    var i = byY[k], cy = boxes[i].y + boxes[i].h / 2;
+    if (rows.length && cy - rows[rows.length - 1].anchor <= band) {
+      rows[rows.length - 1].items.push(i);
+    } else {
+      rows.push({ anchor: cy, items: [i] });
+    }
+  }
+  var rank = 1;
+  for (var r = 0; r < rows.length; r++) {
+    rows[r].items.sort(function (a, b) {
+      var d = (boxes[a].x + boxes[a].w / 2) - (boxes[b].x + boxes[b].w / 2);
+      return rtl ? -d : d;
+    });
+    for (var m = 0; m < rows[r].items.length; m++) boxes[rows[r].items[m]].order = rank++;
+  }
+}
+
 function previewPng() {
   var oc = document.createElement("canvas");
   oc.width = state.docW; oc.height = state.docH;
@@ -576,6 +611,8 @@ function retranslate() {
   $("addSelBtn").textContent = t("add_sel");
   $("editBtn").textContent = t("edit");
   $("orderBtn").textContent = t("set_order");
+  $("autoOrderBtn").textContent = t("auto_order");
+  $("rtlLbl").textContent = t("rtl");
   $("delBtn").textContent = t("delete");
   $("clearOrderBtn").textContent = t("clear_order");
   $("clearBtn").textContent = t("clear");
@@ -609,6 +646,13 @@ function init() {
   });
   $("orderBtn").addEventListener("click", function () {
     setOrderMode(!state.orderMode);
+  });
+  $("autoOrderBtn").addEventListener("click", function () {
+    if (!state.boxes.length) { status(t("no_boxes"), true); return; }
+    autoOrder(state.boxes, $("rtlChk").checked);
+    state.orderCounter = state.boxes.length + 1;
+    refresh();
+    status(t("ranked").replace("{n}", state.boxes.length));
   });
   $("delBtn").addEventListener("click", function () {
     if (state.current >= 0 && state.current < state.boxes.length) {
